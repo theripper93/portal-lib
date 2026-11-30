@@ -119,12 +119,14 @@ export class Portal {
                 x: origin.center.x,
                 y: origin.center.y,
                 elevation: origin.document.elevation,
+                level: origin.document.level,
             };
         } else {
             this.#data.origin = {
                 x: origin.x,
                 y: origin.y,
                 elevation: origin.elevation,
+                level: origin.level,
             };
         }
         return this;
@@ -300,11 +302,14 @@ export class Portal {
             this.#template = result;
         } else return false;
 
-        const x = this.#template.x;
-        const y = this.#template.y;
-        const elevation = this.origin.elevation ?? this.#template.elevation ?? 0;
+        return this.#getTemplatePosition();
+    }
 
-        return { x, y, elevation };
+    #getTemplatePosition() {
+        const origin = this.#data.origin;
+        const elevation = (this.#template.undefinedElevation ? origin?.elevation ?? canvas.level?.elevation.base : undefined) ?? this.#template.elevation ?? 0;
+        const level = origin?.level ?? canvas.level?.id;
+        return { x: this.#template.x, y: this.#template.y, elevation, level };
     }
 
     async spawn(options = {}) {
@@ -316,7 +321,7 @@ export class Portal {
             if (!picked) return false;
             position = picked;
         } else {
-            position = { x: this.#template.x, y: this.#template.y, elevation: this.#template.elevation ?? 0 };
+            position = this.#getTemplatePosition();
         }
 
         if (this.#delay) await Portal.sleep(this.#delay);
@@ -331,7 +336,7 @@ export class Portal {
             const offsetPosition = { x: position.x - (tokenDocument.width / 2) * canvas.scene.dimensions.size, y: position.y - (tokenDocument.height / 2) * canvas.scene.dimensions.size, elevation: position.elevation };
             for (let i = 0; i < count; i++) {
                 const tPos = Propagator.getFreePosition(tokenDocument, offsetPosition, true);
-                tokenDocument.updateSource({ x: tPos.x, y: tPos.y, elevation: offsetPosition.elevation });
+                tokenDocument.updateSource({ x: tPos.x, y: tPos.y, elevation: offsetPosition.elevation, level: position.level ?? tokenDocument.level });
                 const token = (await Router.createEmbeddedDocuments(canvas.scene, "Token", [tokenDocument]))[0];
                 await this.#processPostSpawnUpdate(token, this.#updateData[ti]);
                 spawned.push(token);
